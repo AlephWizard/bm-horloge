@@ -1,0 +1,41 @@
+{
+  "id": "bm-horloge",
+  "title": "bm-horloge",
+  "description": "Module Foundry dedie a l'horloge Bloodman.",
+  "version": "1.0.0",
+  "compatibility": {
+    "minimum": "13",
+    "verified": "13"
+  },
+  "authors": [
+    {
+      "name": "AbelGuillouet&Codex"
+    }
+  ],
+  "socket": true,
+  "esmodules": [
+    "scripts/horloge-app.mjs"
+  ],
+  "scripts": [
+    "scripts/draggabilly.min.js"
+  ],
+  "languages": [
+    {
+      "lang": "fr",
+      "name": "Francais",
+      "path": "lang/fr.json"
+    }
+  ],
+  "relationships": {
+    "systems": [
+      {
+        "id": "bloodman",
+        "type": "system",
+        "compatibility": {
+          "minimum": "0.13.0",
+          "verified": "0.13.0"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,916 @@
+:root {
+  --SMLTME-opacity: 0.8;
+  --SMLTME-height: 58px;
+  --SMLTME-ds-left: 3px;
+  --SMLTME-ds-width: 0px;
+  --SMLTME-phaseURL: url('/modules/bm-horloge/images/horloge/moon-phases/full.webp');
+  --SMLTME-darkness-min: 0;
+  --SMLTME-darkness-max: 1;
+  --SMLTME-sunrise-start: 20%;
+  --SMLTME-sunrise-middle-1: 30%;
+  --SMLTME-sunrise-middle-2: 35%;
+  --SMLTME-sunrise-end: 40%;
+  --SMLTME-sunset-start: 60%;
+  --SMLTME-sunset-middle-1: 70%;
+  --SMLTME-sunset-middle-2: 75%;
+  --SMLTME-sunset-end: 80%;
+  --SMLTME-scene-bg: '';
+  --SMLTME-darkness-r: 36;
+  --SMLTME-darkness-g: 36;
+  --SMLTME-darkness-b: 72;
+  --SMLTME-display-vis: flex;
+  --SMLTME-pointer-events: auto;
+  --SMLTME-darkness-container-width: 510px;
+}
+
+#horloge-app {
+  flex-wrap: nowrap;
+  background: none;
+  height: var(--SMLTME-height);
+  max-width: 200px;
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+  opacity: var(--SMLTME-opacity);
+  animation: fadeOut 3s ease-out;
+  transition: opacity 1s;
+  transition-delay: 2s;
+  border: 0;
+  border-image-source: '';
+  border-image-width: 0;
+  z-index: 20 !important;
+  pointer-events: all;
+}
+
+.horloge-app-window {
+  flex-wrap: nowrap;
+  background: none;
+  height: var(--SMLTME-height);
+  max-width: 200px;
+  box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2);
+  opacity: var(--SMLTME-opacity);
+  animation: fadeOut 3s ease-out;
+  transition: opacity 1s;
+  transition-delay: 2s;
+  border: 0;
+  border-image-source: '';
+  border-image-width: 0;
+  z-index: 20 !important;
+  pointer-events: all;
+}
+
+#horloge-app.pinned {
+  position: relative;
+  left: inherit !important;
+  top: inherit !important;
+  margin-bottom: -8px;
+}
+
+#horloge-app:hover {
+  opacity: 1;
+  transition: opacity 0.2s;
+}
+
+#horloge-app .window-header,
+.horloge-app-window .window-header {
+  display: none;
+}
+
+#horloge-app.window-app:after,
+.horloge-app-window.window-app:after {
+  content: none;
+}
+
+#horloge-app .window-content,
+.horloge-app-window .window-content {
+  border-radius: 5px;
+  padding: 0;
+  background: none;
+  margin: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  box-shadow: none;
+  border: none;
+  background-attachment: unset;
+}
+
+#horloge-app .window-content > form,
+.horloge-app-window .window-content > form {
+  padding: 0;
+  font-size: 0.8rem;
+}
+
+#horloge-app input,
+.horloge-app-window input {
+  margin: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  -webkit-box-shadow: none;
+}
+
+#horloge-darkness-config {
+  height: 72px;
+  background: var(--SMLTME-scene-bg);
+  background-size: cover;
+  background-position: 0 50%;
+  margin-left: 10px;
+  margin-bottom: 10px;
+  border-radius: 5px;
+  box-shadow: 0 2px 4px 0px rgba(0, 0, 0, 0.3);
+  text-align: center;
+  flex: 0 1 auto;
+}
+
+#horloge-darkness-config .handles {
+  position: relative;
+  height: 72px;
+  display: flex;
+  width: var(--SMLTME-darkness-container-width);
+  flex-flow: row nowrap;
+  z-index: 1;
+  background: linear-gradient(
+    to right,
+    rgba(18, 18, 36, var(--SMLTME-darkness-max)) 0%,
+    rgba(var(--SMLTME-darkness-r), var(--SMLTME-darkness-g), var(--SMLTME-darkness-b), var(--SMLTME-darkness-max)) var(--SMLTME-sunrise-start),
+    rgba(var(--SMLTME-darkness-r), var(--SMLTME-darkness-g), var(--SMLTME-darkness-b), var(--SMLTME-darkness-min)) var(--SMLTME-sunrise-end),
+    rgba(var(--SMLTME-darkness-r), var(--SMLTME-darkness-g), var(--SMLTME-darkness-b), var(--SMLTME-darkness-min)) var(--SMLTME-sunset-start),
+    rgba(var(--SMLTME-darkness-r), var(--SMLTME-darkness-g), var(--SMLTME-darkness-b), var(--SMLTME-darkness-max)) var(--SMLTME-sunset-end),
+    rgba(18, 18, 36, var(--SMLTME-darkness-max)) 100%
+  );
+  border-radius: 5px;
+  opacity: 0.9;
+}
+
+/* Constraint boxes for the sun/moon drag handles */
+.sunrise-start-bounds,
+.sunrise-end-bounds,
+.sunset-start-bounds,
+.sunset-end-bounds {
+  height: 70px;
+  position: relative;
+  top: -70px;
+  margin-bottom: -70px;
+  z-index: 0;
+}
+.sunrise-start-bounds {
+  // border: 1px solid red;
+  left: 8px;
+  width: 230px;
+}
+.sunrise-end-bounds {
+  // border: 1px solid green;
+  left: 28px;
+  width: 230px;
+}
+.sunset-start-bounds {
+  // border: 1px solid blue;
+  left: 242px;
+  width: 250px;
+}
+.sunset-end-bounds {
+  // border: 1px solid purple;
+  left: 262px;
+  width: 250px;
+}
+
+#horloge-darkness-config .handle {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  cursor: -webkit-grab;
+  cursor: -moz-grab;
+  cursor: grab;
+}
+
+#horloge-darkness-config .sunrise-start,
+#horloge-darkness-config .sunset-end {
+  background: var(--SMLTME-phaseURL) no-repeat;
+  background-size: 16px;
+  background-position: 1px 1px;
+  -webkit-filter: drop-shadow(0px 0px 6px rgba(255, 255, 255, 0.9));
+  filter: drop-shadow(0px 0px 6px rgba(255, 255, 255, 0.9));
+}
+
+#horloge-darkness-config .sunrise-end,
+#horloge-darkness-config .sunset-start {
+  background: url('../images/horloge/sun-small.webp') no-repeat;
+  background-size: 18px;
+  background-position: 0px 0px;
+  -webkit-filter: drop-shadow(0px 0px 6px rgba(255, 203, 93, 0.9));
+  filter: drop-shadow(0px 0px 6px rgba(255, 203, 93, 0.9));
+}
+
+#horloge-darkness-config .handle.is-dragging {
+  z-index: 100;
+  cursor: none;
+}
+
+.horloge-threshold-override::-webkit-slider-thumb {
+  width: 20px !important;
+  height: 20px !important;
+  outline: 0 !important;
+  border: 0 !important;
+  background: var(--SMLTME-phaseURL) !important;
+  background-size: 20px !important;
+  position: relative !important;
+  top: -5px !important;
+  box-shadow: none !important;
+  -webkit-filter: drop-shadow(1px 1px 2px rgba(0, 0, 0, 0.8));
+  filter: drop-shadow(1px 1px 2px rgba(0, 0, 0, 0.8));
+}
+
+#horloge-app #slideContainer {
+  width: 100%;
+  background: linear-gradient(
+    to bottom,
+    #000000 0%,
+    #351984 var(--SMLTME-sunrise-start),
+    #db5a23 var(--SMLTME-sunrise-middle-1),
+    #d19621 var(--SMLTME-sunrise-middle-2),
+    #25c5ed var(--SMLTME-sunrise-end),
+    #25c5ed var(--SMLTME-sunset-start),
+    #d19621 var(--SMLTME-sunset-middle-1),
+    #db5a23 var(--SMLTME-sunset-middle-2),
+    #351984 var(--SMLTME-sunset-end),
+    #000000 100%
+  );
+  background-size: 200px 2000px;
+  background-position: 0px 0px;
+  z-index: 0;
+  pointer-events: none;
+}
+
+#horloge-app .slider::-webkit-slider-runnable-track {
+  -webkit-appearance: none;
+  height: 31px;
+  width: 100%;
+  background-color: transparent;
+  border-left: 0;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  border-top-left-radius: 5px;
+  border-top-right-radius: 5px;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  box-shadow: none;
+}
+
+#horloge-app .slider::-moz-range-track {
+  -webkit-appearance: none;
+  height: 31px;
+  width: 100%;
+  background-color: transparent;
+  border-left: 0;
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  border-top-left-radius: 5px;
+  border-top-right-radius: 5px;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  box-shadow: none;
+}
+
+#horloge-app .slider:before {
+  display: none;
+}
+
+#horloge-app .sun::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 24px;
+  height: 24px;
+  outline: 0;
+  border: 0;
+  cursor: ew-resize;
+  background: url('../images/horloge/sun.webp');
+  background-size: 24px;
+  position: relative;
+  top: 9px;
+  box-shadow: none;
+  -webkit-filter: drop-shadow(0px 0px 8px rgba(255, 203, 93, 0.9));
+  filter: drop-shadow(0px 0px 8px rgba(255, 203, 93, 0.9));
+  z-index: 10;
+  pointer-events: var(--SMLTME-pointer-events);
+}
+
+#horloge-app .sun::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  outline: 0;
+  border: 0;
+  cursor: ew-resize;
+  background: url('../images/horloge/sun.webp');
+  background-size: 24px;
+  background-position: 0px 3px;
+  transform: translateY(-1px);
+  box-shadow: none;
+  filter: drop-shadow(0px 0px 8px rgba(255, 203, 93, 0.9));
+  z-index: 10;
+  pointer-events: var(--SMLTME-pointer-events);
+}
+
+#horloge-app .moon::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 17px;
+  height: 17px;
+  outline: 0;
+  border: 0;
+  cursor: ew-resize;
+  background: var(--SMLTME-phaseURL);
+  background-size: 17px;
+  position: relative;
+  top: 13px;
+  box-shadow: none;
+  -webkit-filter: drop-shadow(0px 0px 8px rgba(255, 255, 255, 0.9));
+  filter: drop-shadow(0px 0px 8px rgba(255, 255, 255, 0.9));
+  z-index: 10;
+  pointer-events: var(--SMLTME-pointer-events);
+}
+
+#horloge-app .moon::-moz-range-thumb {
+  width: 17px;
+  height: 17px;
+  outline: 0;
+  border: 0;
+  cursor: ew-resize;
+  background: var(--SMLTME-phaseURL);
+  background-size: 17px;
+  background-position: 0px 0px;
+  transform: translateY(2px);
+  box-shadow: none;
+  filter: drop-shadow(0px 0px 8px rgba(255, 255, 255, 0.9));
+  z-index: 10;
+  pointer-events: var(--SMLTME-pointer-events);
+}
+
+#horloge-app #displayContainer {
+  position: absolute;
+  top: 24px;
+  display: var(--SMLTME-display-vis);
+  justify-content: center;
+  margin: 0;
+  padding: 0 4px 0 4px;
+  border: 0;
+  outline: 0;
+  width: 100%;
+  background: #444;
+  height: 24px;
+  text-align: center;
+  font-size: 13px;
+  box-shadow: inset 0 6px 8px -6px rgba(0, 0, 0, 0.6), inset 0 -5px 8px -5px rgba(0, 0, 0, 0.5);
+}
+
+#horloge-app .arrow,
+.arrow-left,
+.arrow-right {
+  width: auto;
+  cursor: pointer;
+  color: #efefe0;
+  font-size: 1.2em;
+  padding-top: 0px;
+  padding-left: 6px;
+  padding-right: 6px;
+  padding-bottom: 2px;
+  margin-top: 3px;
+  margin-bottom: 3px;
+  background: linear-gradient(180deg, #505050 0%, #434343 50%, #3e3e3e 51%, #434343 100%);
+  box-shadow: inset 0px 1px 1px rgba(255, 255, 255, 0.1), 0px 1px 3px rgba(0, 0, 0, 0.3);
+  border: 1px solid #434343;
+  border-width: 1px 1px 1px 1px;
+  border-radius: 3px;
+  text-shadow: 0px -1px 1px rgba(0, 0, 0, 0.7);
+}
+
+#horloge-app .arrow-left {
+  padding-right: 8px;
+  margin-right: 4px;
+}
+
+#horloge-app .arrow-right {
+  padding-left: 8px;
+  margin-left: 4px;
+}
+
+#horloge-app .arrow:hover {
+  border: 1px solid rgba(100, 100, 100, 0.2);
+}
+
+#horloge-app .arrow:active {
+  position: relative;
+  top: 1px;
+  box-shadow: inset 0px 1px 1px rgba(255, 255, 255, 0.1), 0px 0px 2px rgba(0, 0, 0, 0.2);
+}
+
+#horloge-app #timeDisplay,
+#dateDisplay {
+  font-size: 13px;
+  font-family: Signika, sans-serif;
+  color: #efefe0;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+  padding-top: 4px;
+  text-align: center;
+  background: none;
+  width: 100%;
+}
+
+#horloge-app .timeSeparator {
+  position: relative;
+  top: -1px;
+  margin: 0 -2px 0 -2px;
+}
+
+#horloge-app .blink {
+  animation: blinker 2s ease-out infinite;
+}
+
+@keyframes blinker {
+  50% {
+    opacity: 0;
+  }
+}
+
+#horloge-app #dateDisplay {
+  visibility: hidden;
+  position: absolute;
+  top: 48px;
+  font-size: 13px;
+  margin: 0;
+  padding: 3px 0px 2px 0px;
+  border: 0;
+  background: #444;
+  height: auto;
+  box-shadow: inset 0 6px 8px -6px rgba(0, 0, 0, 0.6), inset 0 -5px 8px -5px rgba(0, 0, 0, 0.5);
+  transition: transform 0.1s ease-out;
+  transform: scaleY(0);
+  transform-origin: top;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+#horloge-app.show-date #dateDisplay {
+  visibility: visible;
+  transform: scaleY(1);
+  transition: transform 0.1s ease-out;
+}
+
+#horloge-app #dragHandle {
+  background: url('../images/horloge/denim-dark-090.png') repeat;
+  background-blend-mode: screen;
+  background-color: rgba(0, 0, 0, 1);
+  height: 10px;
+  cursor: move;
+  border-radius: 0 0 5px 5px;
+}
+
+.horloge-app-window #dragHandle {
+  background: url('../images/horloge/denim-dark-090.png') repeat;
+  background-blend-mode: screen;
+  background-color: rgba(0, 0, 0, 1);
+  height: 10px;
+  cursor: move;
+  border-radius: 0 0 5px 5px;
+}
+
+.horloge-settings-divider {
+  margin: 4px 0 8px 0;
+}
+
+.horloge-settings-divider hr {
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  margin: 6px 0 0 0;
+}
+
+.horloge-ratio-inline,
+.horloge-minute-inline {
+  align-items: center;
+  gap: 6px;
+}
+
+.horloge-ratio-inline > label,
+.horloge-minute-inline > label {
+  flex: 0 0 auto;
+  max-width: unset;
+  width: auto;
+}
+
+.horloge-ratio-inline .form-fields,
+.horloge-minute-inline .form-fields {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.horloge-ratio-inline .form-fields input[type='number'],
+.horloge-minute-inline .form-fields input[type='number'] {
+  max-width: 90px;
+}
+
+.horloge-ratio-inline .horloge-ratio-suffix,
+.horloge-minute-inline .horloge-minute-suffix {
+  white-space: nowrap;
+}
+
+.horloge-setting-hidden {
+  display: none !important;
+}
+
+.horloge-time-setting-row .form-fields input[type='time'] {
+  max-width: 140px;
+}
+
+.horloge-time-setting-row .horloge-time-preview {
+  min-width: 52px;
+  color: #9eb0d5;
+  font-weight: 600;
+}
+
+.horloge-setting-invalid .horloge-time-setting-input {
+  border-color: #d26a6a !important;
+  box-shadow: 0 0 0 1px rgba(210, 106, 106, 0.25);
+}
+
+.horloge-visibility-choice {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.horloge-visibility-choice label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+#horloge-hour-auto-note,
+#horloge-ratio-summary-note {
+  margin-top: -2px;
+  margin-bottom: 8px;
+}
+
+.horloge-ratio-dialog .window-content {
+  background: linear-gradient(180deg, rgba(19, 22, 30, 0.98) 0%, rgba(11, 13, 19, 0.98) 100%);
+  border: 1px solid rgba(76, 87, 116, 0.55);
+  border-radius: 10px;
+  color: #e8edf8;
+}
+
+.horloge-ratio-dialog .window-header {
+  background: linear-gradient(90deg, rgba(35, 41, 57, 0.98) 0%, rgba(22, 26, 36, 0.98) 100%);
+  border-bottom: 1px solid rgba(80, 90, 120, 0.4);
+}
+
+.horloge-ratio-dialog .window-title {
+  color: #eef3ff;
+}
+
+.horloge-ratio-dialog .horloge-ratio-card {
+  gap: 8px;
+  padding: 8px;
+}
+
+.horloge-ratio-dialog .horloge-ratio-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
+.horloge-ratio-dialog .horloge-ratio-inline {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(133, 148, 190, 0.25);
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.horloge-ratio-dialog .horloge-ratio-inline label {
+  color: #dce3f6;
+  font-weight: 600;
+}
+
+.horloge-ratio-dialog .horloge-time-inline .form-fields {
+  justify-content: flex-start;
+}
+
+.horloge-ratio-dialog .horloge-time-inline input[type='time'] {
+  max-width: 140px;
+}
+
+.horloge-ratio-dialog input[type='number'] {
+  background: rgba(9, 11, 17, 0.95);
+  border: 1px solid rgba(120, 136, 182, 0.45);
+  border-radius: 7px;
+  color: #f3f7ff;
+}
+
+.horloge-ratio-dialog input[type='time'] {
+  background: rgba(9, 11, 17, 0.95);
+  border: 1px solid rgba(120, 136, 182, 0.45);
+  border-radius: 7px;
+  color: #f3f7ff;
+}
+
+.horloge-ratio-dialog input[type='checkbox'] {
+  accent-color: #79a5ff;
+}
+
+.horloge-ratio-dialog .horloge-popup-audience-group .form-fields {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+
+.horloge-ratio-dialog .horloge-popup-audience-group {
+  display: block;
+}
+
+.horloge-ratio-dialog .horloge-popup-audience-group > label {
+  display: block;
+  width: 100%;
+  max-width: unset;
+  margin-bottom: 6px;
+}
+
+.horloge-ratio-dialog .horloge-popup-audience-group label {
+  white-space: nowrap;
+}
+
+.horloge-ratio-dialog .horloge-popup-audience-fields label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.horloge-visibility-setting-row {
+  display: block;
+}
+
+.horloge-visibility-setting-row > label {
+  display: block;
+  width: 100%;
+  max-width: unset;
+  margin-bottom: 6px;
+}
+
+.horloge-visibility-setting-row .form-fields {
+  width: 100%;
+}
+
+.horloge-visibility-setting-row .horloge-visibility-choice {
+  flex-wrap: nowrap;
+}
+
+.horloge-ratio-dialog .notes {
+  color: #a8bbdf;
+}
+
+.horloge-ratio-dialog .dialog-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.horloge-ratio-dialog .dialog-buttons button {
+  background: linear-gradient(180deg, rgba(29, 36, 52, 1) 0%, rgba(17, 22, 34, 1) 100%);
+  border: 1px solid rgba(124, 142, 190, 0.45);
+  border-radius: 7px;
+  color: #e7efff !important;
+  text-shadow: none;
+  font-weight: 600;
+  box-shadow: 0 0 0 1px rgba(9, 12, 20, 0.9) inset;
+  opacity: 1 !important;
+  filter: none !important;
+}
+
+.horloge-ratio-dialog .dialog-buttons button i {
+  color: #aecdff !important;
+}
+
+.horloge-ratio-dialog .dialog-buttons button:hover {
+  border-color: rgba(150, 173, 232, 0.85);
+  background: linear-gradient(180deg, rgba(45, 56, 83, 1) 0%, rgba(27, 34, 52, 1) 100%);
+  color: #f5f8ff !important;
+}
+
+.horloge-sun-event-dialog .window-content {
+  background:
+    radial-gradient(circle at top center, rgba(255, 198, 102, 0.14) 0%, rgba(10, 13, 22, 0.98) 62%),
+    linear-gradient(180deg, rgba(18, 22, 34, 0.98) 0%, rgba(8, 10, 18, 0.98) 100%);
+  border: 1px solid rgba(118, 135, 178, 0.5);
+  border-radius: 12px;
+  color: #ecf1ff;
+  padding: 14px;
+}
+
+.horloge-sun-event-dialog .window-header {
+  background: linear-gradient(90deg, rgba(36, 43, 60, 0.98) 0%, rgba(23, 28, 40, 0.98) 100%);
+  border-bottom: 1px solid rgba(131, 147, 188, 0.35);
+}
+
+.horloge-sun-event {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 14px;
+  align-items: center;
+}
+
+.horloge-sun-event-image-wrap {
+  width: 170px;
+  height: 170px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(160, 178, 220, 0.35);
+  background: linear-gradient(160deg, rgba(31, 39, 57, 0.88) 0%, rgba(14, 18, 29, 0.9) 100%);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35) inset;
+}
+
+.horloge-sun-event-image {
+  width: 142px;
+  height: 142px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 16px rgba(255, 207, 111, 0.35));
+}
+
+.horloge-sun-event.is-sunset .horloge-sun-event-image {
+  filter: drop-shadow(0 0 16px rgba(176, 194, 255, 0.35));
+}
+
+.horloge-sun-event h2 {
+  margin: 0 0 6px 0;
+  font-size: 1.6rem;
+  line-height: 1.1;
+  color: #f8fbff;
+}
+
+.horloge-sun-event-subtitle {
+  margin: 0 0 12px 0;
+  font-size: 1rem;
+  color: #c8d4f1;
+}
+
+.horloge-sun-event-time {
+  margin: 0;
+  font-size: 1.05rem;
+  color: #dce6ff;
+}
+
+.horloge-sun-event-dialog .dialog-buttons {
+  margin-top: 10px;
+}
+
+.horloge-sun-event-dialog .dialog-buttons button {
+  background: linear-gradient(180deg, rgba(33, 42, 63, 1) 0%, rgba(17, 23, 37, 1) 100%);
+  border: 1px solid rgba(136, 156, 210, 0.45);
+  border-radius: 7px;
+  color: #eef4ff !important;
+  font-weight: 600;
+  text-shadow: none;
+}
+
+@media (max-width: 640px) {
+  .horloge-sun-event {
+    grid-template-columns: 1fr;
+    text-align: center;
+  }
+
+  .horloge-sun-event-image-wrap {
+    margin: 0 auto;
+  }
+}
+
+#horloge-app .hide-for-players {
+  visibility: hidden;
+}
+
+@keyframes fadeOut {
+  from {
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: var(--SMLTME-opacity);
+  }
+}
+
+@keyframes jiggle {
+  0% {
+    transform-origin: center;
+    transform: rotate(-0.5deg);
+    animation-timing-function: ease-in;
+  }
+
+  50% {
+    transform-origin: center;
+    transform: rotate(1deg);
+    animation-timing-function: ease-out;
+  }
+}
+
+@keyframes close {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* Darkness config tooltip styles. */
+
+div[aria-label][data-balloon-pos] {
+  overflow: visible;
+}
+[aria-label][data-balloon-pos] {
+  position: relative;
+}
+/* Main bubble */
+[aria-label][data-balloon-pos]:after {
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.1s ease-out 0.1s;
+  text-indent: 0;
+  font-size: 1em;
+  background: url('../images/horloge/denim-dark-090.png') repeat;
+  color: #efefe0;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.5);
+  border-radius: 5px;
+  content: attr(aria-label);
+  padding: 5px 7px 4px 7px;
+  position: absolute;
+  white-space: nowrap;
+  z-index: 10;
+  box-shadow: 0 2px 6px 0 rgba(0, 0, 0, 0.4);
+}
+/* Triangle */
+[aria-label][data-balloon-pos]:before {
+  width: 0;
+  height: 0;
+  border: 5px solid transparent;
+  border-top-color: #444;
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.1s ease-out 0.1s;
+  content: '';
+  position: absolute;
+  z-index: 10;
+}
+[aria-label][data-balloon-pos]:hover:before,
+[aria-label][data-balloon-pos]:hover:after {
+  opacity: 1;
+  pointer-events: none;
+}
+/* Position after appearing, bubble */
+[aria-label][data-balloon-pos][data-balloon-pos='up']:hover:after {
+  transform: translate(-55%, 0);
+}
+/* Position after appearing, triangle */
+[aria-label][data-balloon-pos][data-balloon-pos='up']:hover:before {
+  transform: translate(-85%, 0);
+}
+[aria-label][data-balloon-pos][data-balloon-pos^='up']:before,
+[aria-label][data-balloon-pos][data-balloon-pos^='up']:after {
+  bottom: 100%;
+  transform-origin: top;
+}
+[aria-label][data-balloon-pos][data-balloon-pos^='up']:after {
+  margin-bottom: 10px;
+}
+/* Position before appearing, bubble */
+[aria-label][data-balloon-pos][data-balloon-pos='up']:after {
+  left: 50%;
+  transform: translate(-55%, 4px);
+}
+/* Position before appearing, triangle */
+[aria-label][data-balloon-pos][data-balloon-pos='up']:before {
+  left: 50%;
+  transform: translate(-85%, 4px);
+}
+
+[aria-label][data-balloon-pos][data-balloon-pos*='-right']:after {
+  right: 0;
+}
+[aria-label][data-balloon-pos][data-balloon-pos*='-right']:before {
+  right: 5px;
+}
+[aria-label][data-balloon-pos][data-balloon-pos='right']:after,
+[aria-label][data-balloon-pos][data-balloon-pos='right']:before {
+  left: 100%;
+  top: 50%;
+  transform: translate(0, -55%);
+}
+[aria-label][data-balloon-pos][data-balloon-pos='right']:after {
+  margin-left: 10px;
+  padding: 0 7px 0 7px;
+  font-size: 0.9em;
+}
+[aria-label][data-balloon-pos][data-balloon-pos='right']:before {
+  border: 5px solid transparent;
+  border-right-color: #444;
+}
