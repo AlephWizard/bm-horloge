@@ -1014,6 +1014,7 @@ class HorlogeApp extends FormApplication {
   static _realtimeLastTickMs = 0;
   static _realtimeRemainderSeconds = 0;
   static _realtimeAdvancePending = false;
+  static _realtimeRestartQueued = false;
   static _syncingRatioSettings = false;
   static _lastDaylightState = null;
   static _sunTransitionDialog = null;
@@ -1403,10 +1404,15 @@ class HorlogeApp extends FormApplication {
   }
 
   static restartRealtimeClock() {
-    HorlogeApp.stopRealtimeClock();
-    if (!HorlogeApp.isHorlogeActive()) return;
-    if (!HorlogeApp.isRealtimeEnabled()) return;
-    HorlogeApp.startRealtimeClock();
+    if (HorlogeApp._realtimeRestartQueued) return;
+    HorlogeApp._realtimeRestartQueued = true;
+    queueMicrotask(() => {
+      HorlogeApp._realtimeRestartQueued = false;
+      HorlogeApp.stopRealtimeClock();
+      if (!HorlogeApp.isHorlogeActive()) return;
+      if (!HorlogeApp.isRealtimeEnabled()) return;
+      HorlogeApp.startRealtimeClock();
+    });
   }
 
   static async handleActivationChange(enabled) {
