@@ -2123,13 +2123,25 @@ class HorlogeApp extends FormApplication {
 
   // Get the date from various calendar providers.
   static async updateDate() {
-    let displayDate = Helpers.getDate(game.settings.get(HORLOGE_MODULE_ID, 'calendar-provider'), game.settings.get(HORLOGE_MODULE_ID, 'date-format'));
-
-    $('#dateDisplay').text(displayDate);
+    const displayDate = String(
+      Helpers.getDate(
+        game.settings.get(HORLOGE_MODULE_ID, 'calendar-provider'),
+        game.settings.get(HORLOGE_MODULE_ID, 'date-format')
+      ) || ''
+    );
+    const dateDisplay = document.getElementById('dateDisplay');
+    if (dateDisplay && dateDisplay.textContent !== displayDate) {
+      dateDisplay.textContent = displayDate;
+    }
 
     // Save this string so we can display it on initial load-in,
     // before the calendar provider is ready.
-    if (game.user.isGM) await game.settings.set(HORLOGE_MODULE_ID, 'current-date', displayDate);
+    if (game.user.isGM) {
+      const storedDate = String(game.settings.get(HORLOGE_MODULE_ID, 'current-date') || '');
+      if (storedDate !== displayDate) {
+        await game.settings.set(HORLOGE_MODULE_ID, 'current-date', displayDate);
+      }
+    }
   }
 }
 

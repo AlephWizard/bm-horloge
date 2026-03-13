@@ -6,6 +6,7 @@ import {
 
 const HORLOGE_MODULE_ID = 'bm-horloge';
 const HORLOGE_FLAG_SCOPE = 'horloge';
+let SIMPLE_CALENDAR_REALTIME_TIMEOUT = null;
 
 export const ST_Config = {};
 
@@ -77,7 +78,11 @@ export class Helpers {
     if (game.modules.get('foundryvtt-simple-calendar')?.active) {
       // Need to insert a small delay here, to wait for Simple Calendar to finish
       // setting its clockStatus.
-      setTimeout(function () {
+      if (SIMPLE_CALENDAR_REALTIME_TIMEOUT !== null) {
+        clearTimeout(SIMPLE_CALENDAR_REALTIME_TIMEOUT);
+      }
+      SIMPLE_CALENDAR_REALTIME_TIMEOUT = window.setTimeout(function () {
+        SIMPLE_CALENDAR_REALTIME_TIMEOUT = null;
         if (game.paused || !SimpleCalendar.api.clockStatus().started) {
           $('.timeSeparator').removeClass('blink');
         } else if (!game.paused && SimpleCalendar.api.clockStatus().started) {
