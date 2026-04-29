@@ -29,6 +29,17 @@ const HORLOGE_DEFAULT_SUNRISE = ST_Config.SunriseEndDefault;
 const HORLOGE_DEFAULT_SUNSET = ST_Config.SunsetStartDefault;
 const HORLOGE_SUN_EVENT_VISIBILITY_GM = 'gm';
 const HORLOGE_SUN_EVENT_VISIBILITY_ALL = 'all';
+const BaseFormApplication = globalThis.foundry?.appv1?.api?.FormApplication ?? globalThis.FormApplication;
+
+function getDialogClass() {
+  return globalThis.foundry?.appv1?.api?.Dialog ?? globalThis.Dialog ?? null;
+}
+
+function createDialog(config, options = undefined) {
+  const DialogClass = getDialogClass();
+  if (typeof DialogClass !== 'function') return null;
+  return options === undefined ? new DialogClass(config) : new DialogClass(config, options);
+}
 
 if (globalThis[HORLOGE_BOOTSTRAP_KEY]) {
   console.warn(`[${HORLOGE_MODULE_ID}] horloge-app deja charge, bootstrap ignore.`);
@@ -1008,7 +1019,7 @@ Hooks.on('deleteCombat', () => {
   HorlogeApp.restartRealtimeClock();
 });
 
-class HorlogeApp extends FormApplication {
+class HorlogeApp extends (BaseFormApplication ?? class {}) {
   static _isOpen = false;
   static _realtimeIntervalId = null;
   static _realtimeLastTickMs = 0;
@@ -1198,7 +1209,7 @@ class HorlogeApp extends FormApplication {
     }
 
     let dialog;
-    dialog = new Dialog(
+    dialog = createDialog(
       {
         title: `Horloge Bloodman - ${title}`,
         content,
@@ -1226,6 +1237,7 @@ class HorlogeApp extends FormApplication {
       }
     );
 
+    if (!dialog) return;
     HorlogeApp._sunTransitionDialog = dialog;
     dialog.render(true);
 
@@ -1526,7 +1538,7 @@ class HorlogeApp extends FormApplication {
         </div>
       </form>`;
 
-    new Dialog({
+    createDialog({
       title,
       content,
       buttons: {
@@ -1632,7 +1644,7 @@ class HorlogeApp extends FormApplication {
         setPopupAudience(HorlogeApp.getSunEventVisibility() === HORLOGE_SUN_EVENT_VISIBILITY_ALL);
         refresh();
       },
-    }).render(true);
+    })?.render(true);
   }
 
   async _render(force = false, options = {}) {
