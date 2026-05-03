@@ -29,7 +29,13 @@ const HORLOGE_DEFAULT_SUNRISE = ST_Config.SunriseEndDefault;
 const HORLOGE_DEFAULT_SUNSET = ST_Config.SunsetStartDefault;
 const HORLOGE_SUN_EVENT_VISIBILITY_GM = 'gm';
 const HORLOGE_SUN_EVENT_VISIBILITY_ALL = 'all';
+const ApplicationV2Class = globalThis.foundry?.applications?.api?.ApplicationV2 ?? null;
+const HandlebarsApplicationMixin = globalThis.foundry?.applications?.api?.HandlebarsApplicationMixin ?? null;
 const BaseFormApplication = globalThis.foundry?.appv1?.api?.FormApplication ?? globalThis.FormApplication;
+const BaseHorlogeApplication = ApplicationV2Class && HandlebarsApplicationMixin
+  ? HandlebarsApplicationMixin(ApplicationV2Class)
+  : BaseFormApplication;
+const HORLOGE_USES_APPLICATION_V2 = Boolean(ApplicationV2Class && HandlebarsApplicationMixin);
 
 function getDialogClass() {
   return globalThis.foundry?.appv1?.api?.Dialog ?? globalThis.Dialog ?? null;
@@ -703,12 +709,15 @@ Hooks.on('ready', async () => {
     }
   }
   await HorlogeApp.closeDuplicateInstances();
+  HorlogeApp.cleanupDuplicateDomElements(game.modules.get(HORLOGE_MODULE_ID)?.myApp?.getHorlogeElement?.()?.[0]);
+  HorlogeApp.queueEnsureVisibleOnScreen();
 });
 
 // Wait for the app to be rendered, then adjust the CSS to
 // account for the date display, if showing.
 Hooks.on('renderHorlogeApp', () => {
   if (!HorlogeApp.isHorlogeActive()) return;
+  HorlogeApp.cleanupDuplicateDomElements(game.modules.get(HORLOGE_MODULE_ID)?.myApp?.getHorlogeElement?.()?.[0]);
   // Disable controls for non-GMs.
   if (!game.modules.get(HORLOGE_MODULE_ID).controlAuth) {
     document.documentElement.style.setProperty('--SMLTME-pointer-events', 'none');
@@ -1019,7 +1028,7 @@ Hooks.on('deleteCombat', () => {
   HorlogeApp.restartRealtimeClock();
 });
 
-class HorlogeApp extends (BaseFormApplication ?? class {}) {
+class HorlogeApp extends (BaseHorlogeApplication ?? class {}) {
   static _isOpen = false;
   static _realtimeIntervalId = null;
   static _realtimeLastTickMs = 0;
@@ -1032,12 +1041,47 @@ class HorlogeApp extends (BaseFormApplication ?? class {}) {
   static _simpleCalendarDateTimeHookId = null;
 
   static getOpenInstances() {
-    return Object.values(ui.windows || {}).filter((app) => app?.options?.id === 'horloge-app');
+    const instances = Object.values(ui.windows || {}).filter((app) => app?.options?.id === 'horloge-app');
+    const moduleApp = game.modules.get(HORLOGE_MODULE_ID)?.myApp;
+    if (moduleApp && !instances.includes(moduleApp)) instances.push(moduleApp);
+    return instances;
+  }
+
+  static getHorlogeDomElements() {
+    const candidates = [
+      ...document.querySelectorAll('#horloge-app, .horloge-app-window'),
+      ...Array.from(document.querySelectorAll('#timeSlider, #displayContainer, #dragHandle'))
+        .map((element) => element.closest('#horloge-app, .horloge-app-window, .window-app, .application') ?? element.closest('form') ?? element),
+    ];
+    return candidates.filter((element, index, collection) => (
+      element instanceof HTMLElement && collection.indexOf(element) === index
+    ));
+  }
+
+  static cleanupDuplicateDomElements(keepElement = null) {
+    const keep = keepElement instanceof HTMLElement ? keepElement : keepElement?.[0];
+    const elements = HorlogeApp.getHorlogeDomElements();
+    if (elements.length <= 1) {
+      if (keep && elements.includes(keep)) keep.classList.add('horloge-active-instance');
+      return;
+    }
+    const keeper = keep && elements.includes(keep) ? keep : elements[elements.length - 1];
+    for (const element of elements) element.classList.remove('horloge-active-instance');
+    keeper.classList.add('horloge-active-instance');
+    for (const element of elements) {
+      if (element === keeper) continue;
+      if (element.contains(keeper)) continue;
+      if (keeper.contains(element)) continue;
+      element.remove();
+    }
   }
 
   static async closeDuplicateInstances() {
     const instances = HorlogeApp.getOpenInstances();
-    if (instances.length <= 1) return;
+    if (instances.length <= 1) {
+      HorlogeApp.cleanupDuplicateDomElements(game.modules.get(HORLOGE_MODULE_ID)?.myApp?.getHorlogeElement?.()?.[0]);
+      return;
+    }
     const keep = game.modules.get(HORLOGE_MODULE_ID)?.myApp && instances.includes(game.modules.get(HORLOGE_MODULE_ID).myApp)
       ? game.modules.get(HORLOGE_MODULE_ID).myApp
       : instances[instances.length - 1];
@@ -1648,27 +1692,46 @@ class HorlogeApp extends (BaseFormApplication ?? class {}) {
   }
 
   async _render(force = false, options = {}) {
+    if (HORLOGE_USES_APPLICATION_V2) return super._render?.(force, options);
     if (!HorlogeApp.isHorlogeActive()) return;
     await super._render(force, options);
+    await this.afterHorlogeRender();
+  }
+
+  async _onRender(context, options) {
+    if (typeof super._onRender === 'function') await super._onRender(context, options);
+    await this.afterHorlogeRender();
+    this.activateListeners(this.getHorlogeHtml());
+  }
+
+  async afterHorlogeRender() {
+    if (!HorlogeApp.isHorlogeActive()) return;
     ensureHorlogeStylesLoaded();
-    if (this.element?.length) {
-      this.element.attr('id', 'horloge-app');
-      this.element.addClass('horloge-app-window');
+    const element = this.getHorlogeElement();
+    if (element?.length) {
+      element.attr('id', 'horloge-app');
+      element.addClass('horloge-app-window');
+      element.addClass('horloge-active-instance');
     }
+    game.modules.get(HORLOGE_MODULE_ID).myApp = this;
     if (game.settings.get(HORLOGE_MODULE_ID, 'pinned')) {
       HorlogeApp.pinApp();
+    } else {
+      this.setPosition(this._horlogePosition);
     }
     HorlogeApp._isOpen = true;
-    game.modules.get(HORLOGE_MODULE_ID).myApp = this;
     await HorlogeApp.closeDuplicateInstances();
+    HorlogeApp.cleanupDuplicateDomElements(element?.[0]);
     // Remove the window from candidates for closing via Escape.
-    delete ui.windows[this.appId];
+    if (this.appId) delete ui.windows[this.appId];
   }
 
   // Override original #close method inherited from parent class.
   async close(options = {}) {
-    this.element?.off?.('.horloge');
-    this.element?.find?.('#timeSlider')?.off?.('.horloge');
+    this.disposeHorlogeDrag();
+    const element = this.getHorlogeElement();
+    element?.off?.('.horloge');
+    element?.find?.('#timeSlider')?.off?.('.horloge');
     // Keep internal state in sync even when the window is closed externally
     // (Escape, scene/UI lifecycle, duplicate cleanup, etc.).
     HorlogeApp._isOpen = false;
@@ -1680,9 +1743,43 @@ class HorlogeApp extends (BaseFormApplication ?? class {}) {
   }
 
   constructor() {
-    super();
+    const savedPosition = game.settings.get(HORLOGE_MODULE_ID, 'position') ?? {};
+    const fallbackTop = Number.isFinite(Number(savedPosition.top)) ? Number(savedPosition.top) : 120;
+    const fallbackLeft = Number.isFinite(Number(savedPosition.left)) ? Number(savedPosition.left) : 15;
+    const options = HORLOGE_USES_APPLICATION_V2
+      ? { position: { top: fallbackTop, left: fallbackLeft } }
+      : {};
+    super(options);
+    this._horlogePosition = { top: fallbackTop, left: fallbackLeft, width: 200, height: 'auto' };
     this.currentTime = Helpers.getWorldTimeAsDayTime();
   }
+
+  static DEFAULT_OPTIONS = {
+    id: 'horloge-app',
+    classes: ['form'],
+    tag: 'div',
+    position: {
+      top: 120,
+      left: 15,
+      width: 200,
+      height: 'auto',
+    },
+    window: {
+      title: 'Horloge Bloodman',
+      minimizable: false,
+      resizable: false,
+    },
+    form: {
+      submitOnChange: true,
+      closeOnSubmit: false,
+    },
+  };
+
+  static PARTS = {
+    body: {
+      template: `modules/${HORLOGE_MODULE_ID}/templates/horloge.html`,
+    },
+  };
 
   static get defaultOptions() {
     const savedPosition = game.settings.get(HORLOGE_MODULE_ID, 'position') ?? {};
@@ -1725,87 +1822,194 @@ class HorlogeApp extends (BaseFormApplication ?? class {}) {
     };
   }
 
-  activateListeners(html) {
-    super.activateListeners(html);
+  async _prepareContext(_options = {}) {
+    return this.getData();
+  }
 
-    this.element.off('contextmenu.horloge').on('contextmenu.horloge', (event) => {
+  async _processSubmitData(event, _form, formData) {
+    const submittedData = formData?.object ?? formData;
+    return this._updateObject(event, submittedData);
+  }
+
+  render(forceOrOptions = {}, maybeOptions = {}) {
+    if (HORLOGE_USES_APPLICATION_V2) {
+      const options = typeof forceOrOptions === 'boolean'
+        ? { ...(maybeOptions || {}), force: forceOrOptions }
+        : { ...(forceOrOptions || {}) };
+      return super.render(options);
+    }
+    return super.render(forceOrOptions, maybeOptions);
+  }
+
+  setPosition(options = {}) {
+    if (!HORLOGE_USES_APPLICATION_V2) return super.setPosition(options);
+
+    const nextPosition = { ...(this._horlogePosition ?? {}), ...(options || {}) };
+    this._horlogePosition = nextPosition;
+    const element = this.getHorlogeElement();
+    const node = element?.[0];
+    if (node instanceof HTMLElement) {
+      const left = Number(nextPosition.left);
+      const top = Number(nextPosition.top);
+      const width = Number(nextPosition.width);
+      const height = Number(nextPosition.height);
+      if (!node.classList.contains('pinned') && !node.style.position) node.style.position = 'absolute';
+      if (Number.isFinite(left)) node.style.left = `${left}px`;
+      if (Number.isFinite(top)) node.style.top = `${top}px`;
+      if (Number.isFinite(width)) node.style.width = `${width}px`;
+      if (Number.isFinite(height)) node.style.height = `${height}px`;
+    }
+    return nextPosition;
+  }
+
+  getHorlogeElement() {
+    const jq = globalThis.jQuery || globalThis.$;
+    if (typeof jq !== 'function') return this.element;
+    const element = this.element instanceof HTMLElement
+      ? this.element
+      : (this.element?.[0] ?? this.element ?? document.getElementById('horloge-app'));
+    return element ? jq(element) : jq();
+  }
+
+  getHorlogeHtml() {
+    const element = this.getHorlogeElement();
+    const form = element?.find?.('form');
+    return form?.length ? form : element;
+  }
+
+  disposeHorlogeDrag() {
+    const drag = this._horlogeDrag;
+    if (!drag) return;
+    for (const handle of drag.handles ?? []) {
+      handle?.removeEventListener?.('pointerdown', drag.onPointerDown);
+      handle?.classList?.remove('draggable', 'resizable');
+      if (handle) handle.style.touchAction = '';
+    }
+    window.removeEventListener('pointermove', drag.onPointerMove);
+    window.removeEventListener('pointerup', drag.onPointerUp);
+    this._horlogeDrag = null;
+  }
+
+  activateListeners(html) {
+    if (!HORLOGE_USES_APPLICATION_V2) super.activateListeners(html);
+    const element = this.getHorlogeElement();
+    if (!element?.length) return;
+
+    element.off('contextmenu.horloge').on('contextmenu.horloge', (event) => {
       event.preventDefault();
       HorlogeApp.openRatioContextMenu();
     });
 
-    const dragHandle = html.find('#dragHandle')[0] ?? this.element.find('.window-header')[0];
+    const dragHandle = html.find('#dragHandle')[0] ?? element.find('.window-header')[0];
     if (!dragHandle) return;
-    const drag = new foundry.applications.ux.Draggable.implementation(this, this.element[0], dragHandle, false);
+    this.disposeHorlogeDrag();
+    HorlogeApp.cleanupDuplicateDomElements(element[0]);
 
     // Pin zone is the "jiggle area" in which the app will be locked
     // to a pinned position if dropped. pinZone stores whether or not
     // we're currently in that area.
     let pinZone = false;
+    let dragState = null;
+    let lastMove = 0;
 
-    // Have to override this because of the non-standard drag handle, and
-    // also to manage the pin lock zone and animation effects.
-    drag._onDragMouseMove = function _newOnDragMouseMove(event) {
-      event.preventDefault();
-
+    const updatePinZone = (event) => {
       const playerApp = document.getElementById('players-inactive') ?? document.getElementById('players');
       const playerAppPos = playerApp?.getBoundingClientRect?.() ?? null;
+      const playerAppUpperBound = playerAppPos ? playerAppPos.top - 50 : 0;
+      const playerAppLowerBound = playerAppPos ? playerAppPos.top + 50 : 0;
+
+      pinZone = Boolean(
+        playerAppPos
+        && event.clientX > playerAppPos.left
+        && event.clientX < playerAppPos.left + playerAppPos.width
+        && event.clientY > playerAppUpperBound
+        && event.clientY < playerAppLowerBound
+      );
+      element.css('animation', pinZone ? 'jiggle 0.2s infinite' : '');
+    };
+
+    const onPointerMove = (event) => {
+      if (!dragState) return;
+      event.preventDefault();
 
       // Limit dragging to 60 updates per second.
       const now = Date.now();
-      if (now - this._moveTime < 1000 / 60) return;
-      this._moveTime = now;
+      if (now - lastMove < 1000 / 60) return;
+      lastMove = now;
 
-      // When unpinning, make the drag track from the existing location in screen space
-      const { left, top } = this.element.getBoundingClientRect();
-      if (HorlogeApp.unPinApp()) {
-        Object.assign(this.position, { left, top });
-      }
+      dragState.moved = true;
 
       // Follow the mouse.
-      this.app.setPosition({
-        left: this.position.left + (event.clientX - this._initial.x),
-        top: this.position.top + (event.clientY - this._initial.y),
+      this.setPosition({
+        left: dragState.left + (event.clientX - dragState.x),
+        top: dragState.top + (event.clientY - dragState.y),
       });
 
-      // Defining a region above the PlayerList that will trigger the jiggle.
-      let playerAppUpperBound = playerAppPos ? playerAppPos.top - 50 : 0;
-      let playerAppLowerBound = playerAppPos ? playerAppPos.top + 50 : 0;
-
-      if (
-        playerAppPos &&
-        event.clientX > playerAppPos.left &&
-        event.clientX < playerAppPos.left + playerAppPos.width &&
-        event.clientY > playerAppUpperBound &&
-        event.clientY < playerAppLowerBound
-      ) {
-        $('#horloge-app').css('animation', 'jiggle 0.2s infinite');
-        pinZone = true;
-      } else {
-        $('#horloge-app').css('animation', '');
-        pinZone = false;
-      }
+      updatePinZone(event);
     };
 
-    drag._onDragMouseUp = async function _newOnDragMouseUp(event) {
+    const onPointerUp = async (event) => {
+      if (!dragState) return;
       event.preventDefault();
 
-      window.removeEventListener(...this.handlers.dragMove);
-      window.removeEventListener(...this.handlers.dragUp);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
 
       // If the mouseup happens inside the Pin zone, pin the app.
-      if (pinZone) {
+      if (!dragState.moved && dragState.wasPinned) {
+        HorlogeApp.pinApp();
+        await game.settings.set(HORLOGE_MODULE_ID, 'pinned', true);
+      } else if (pinZone) {
         HorlogeApp.pinApp();
         await game.settings.set(HORLOGE_MODULE_ID, 'pinned', true);
       } else {
-        let windowPos = $('#horloge-app').position();
-        let newPos = { top: windowPos.top, left: windowPos.left };
+        const rect = element[0].getBoundingClientRect();
+        const newPos = { top: rect.top, left: rect.left };
         await game.settings.set(HORLOGE_MODULE_ID, 'position', newPos);
         await game.settings.set(HORLOGE_MODULE_ID, 'pinned', false);
       }
 
       // Kill the jiggle animation on mouseUp.
-      $('#horloge-app').css('animation', '');
+      element.css('animation', '');
+      pinZone = false;
+      dragState = null;
     };
+
+    const onPointerDown = (event) => {
+      if (event.button !== 0) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest?.('input, button, select, textarea, .arrow, .darkness-select')) return;
+      event.preventDefault();
+      this.bringToFront?.();
+
+      const node = element[0];
+      const rect = node.getBoundingClientRect();
+      const wasPinned = element.hasClass('pinned');
+      if (wasPinned) HorlogeApp.unPinApp();
+      this.setPosition({ left: rect.left, top: rect.top });
+
+      dragState = {
+        left: rect.left,
+        top: rect.top,
+        x: event.clientX,
+        y: event.clientY,
+        moved: false,
+        wasPinned,
+      };
+      lastMove = 0;
+      window.addEventListener('pointermove', onPointerMove);
+      window.addEventListener('pointerup', onPointerUp);
+    };
+
+    const handles = [element[0], dragHandle].filter((handle, index, collection) => (
+      handle instanceof HTMLElement && collection.indexOf(handle) === index
+    ));
+    for (const handle of handles) {
+      handle.classList.add('draggable');
+      handle.style.touchAction = 'none';
+      handle.addEventListener('pointerdown', onPointerDown);
+    }
+    this._horlogeDrag = { handles, onPointerDown, onPointerMove, onPointerUp };
 
     // An initial set of the sun/moon/bg/time/date display in case it hasn't been
     // updated since a settings change for some reason.
@@ -2013,26 +2217,33 @@ class HorlogeApp extends (BaseFormApplication ?? class {}) {
   static async pinApp() {
     const app = game.modules.get(HORLOGE_MODULE_ID).myApp;
     const playersPanel = $('#players');
-    if (app && !app.element.hasClass('pinned') && playersPanel.length) {
-      playersPanel.before(app.element);
-      app.element.addClass('pinned');
+    const element = app?.getHorlogeElement?.();
+    if (element?.length && playersPanel.length) {
+      element.css({ position: '', left: '', top: '' });
+      if (!element.hasClass('pinned')) {
+        playersPanel.before(element);
+        element.addClass('pinned');
+      }
     }
   }
 
   // Un-pin the app.
   static unPinApp() {
     const app = game.modules.get(HORLOGE_MODULE_ID).myApp;
-    if (app && app.element.hasClass('pinned')) {
-      const element = app.element;
+    const element = app?.getHorlogeElement?.();
+    if (element?.length && element.hasClass('pinned')) {
       $('body').append(element);
       element.removeClass('pinned');
       return true;
     }
+    return false;
   }
 
   static queueEnsureVisibleOnScreen() {
     window.setTimeout(() => {
       try {
+        const app = game.modules.get(HORLOGE_MODULE_ID).myApp;
+        HorlogeApp.cleanupDuplicateDomElements(app?.getHorlogeElement?.()?.[0]);
         HorlogeApp.ensureVisibleOnScreen();
       } catch (error) {
         console.warn(`[${HORLOGE_MODULE_ID}] echec repositionnement horloge`, error);
@@ -2049,7 +2260,7 @@ class HorlogeApp extends (BaseFormApplication ?? class {}) {
       return true;
     }
 
-    const element = app.element?.[0] ?? document.getElementById('horloge-app');
+    const element = app.getHorlogeElement?.()?.[0] ?? app.element?.[0] ?? app.element ?? document.getElementById('horloge-app');
     if (!(element instanceof HTMLElement)) return false;
 
     const rect = element.getBoundingClientRect();
@@ -2077,9 +2288,11 @@ class HorlogeApp extends (BaseFormApplication ?? class {}) {
       if (HorlogeApp._isOpen) {
         await game.modules.get(HORLOGE_MODULE_ID)?.myApp?.close?.({ smallTime: true });
       }
+      HorlogeApp.cleanupDuplicateDomElements();
       return;
     }
     if (!game.modules.get(HORLOGE_MODULE_ID).viewAuth) return;
+    HorlogeApp.cleanupDuplicateDomElements(game.modules.get(HORLOGE_MODULE_ID)?.myApp?.getHorlogeElement?.()?.[0]);
     if (mode === 'initial' && game.settings.get(HORLOGE_MODULE_ID, 'visible') !== true) {
       await game.settings.set(HORLOGE_MODULE_ID, 'visible', true);
     }
@@ -2096,6 +2309,7 @@ class HorlogeApp extends (BaseFormApplication ?? class {}) {
       }
       game.modules.get(HORLOGE_MODULE_ID).myApp = await new HorlogeApp().render(true);
       HorlogeApp.restartRealtimeClock();
+      HorlogeApp.cleanupDuplicateDomElements(game.modules.get(HORLOGE_MODULE_ID).myApp?.getHorlogeElement?.()?.[0]);
       HorlogeApp.queueEnsureVisibleOnScreen();
       return;
     }
@@ -2119,6 +2333,7 @@ class HorlogeApp extends (BaseFormApplication ?? class {}) {
         game.modules.get(HORLOGE_MODULE_ID).myApp = await new HorlogeApp().render(true);
         game.settings.set(HORLOGE_MODULE_ID, 'visible', true);
         HorlogeApp.restartRealtimeClock();
+        HorlogeApp.cleanupDuplicateDomElements(game.modules.get(HORLOGE_MODULE_ID).myApp?.getHorlogeElement?.()?.[0]);
         HorlogeApp.queueEnsureVisibleOnScreen();
       }
     } else if (game.settings.get(HORLOGE_MODULE_ID, 'visible') === true) {
@@ -2129,6 +2344,7 @@ class HorlogeApp extends (BaseFormApplication ?? class {}) {
       }
       game.modules.get(HORLOGE_MODULE_ID).myApp = await new HorlogeApp().render(true);
       HorlogeApp.restartRealtimeClock();
+      HorlogeApp.cleanupDuplicateDomElements(game.modules.get(HORLOGE_MODULE_ID).myApp?.getHorlogeElement?.()?.[0]);
       HorlogeApp.queueEnsureVisibleOnScreen();
     }
   }
