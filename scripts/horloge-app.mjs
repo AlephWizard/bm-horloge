@@ -31,24 +31,16 @@ const HORLOGE_SUN_EVENT_VISIBILITY_GM = 'gm';
 const HORLOGE_SUN_EVENT_VISIBILITY_ALL = 'all';
 const ApplicationV2Class = globalThis.foundry?.applications?.api?.ApplicationV2 ?? null;
 const HandlebarsApplicationMixin = globalThis.foundry?.applications?.api?.HandlebarsApplicationMixin ?? null;
-const BaseFormApplication = globalThis.foundry?.appv1?.api?.FormApplication ?? globalThis.FormApplication;
-const BaseHorlogeApplication = ApplicationV2Class && HandlebarsApplicationMixin
-  ? HandlebarsApplicationMixin(ApplicationV2Class)
-  : BaseFormApplication;
-const HORLOGE_USES_APPLICATION_V2 = Boolean(ApplicationV2Class && HandlebarsApplicationMixin);
+const BaseHorlogeApplication = HandlebarsApplicationMixin(ApplicationV2Class);
 
-function getDialogClass() {
-  return globalThis.foundry?.appv1?.api?.Dialog ?? globalThis.Dialog ?? null;
-}
-
+// Windows are built by the Bloodman system: a DialogV2 in its own look.
 function createDialog(config, options = undefined) {
-  // The Bloodman system builds a current window (DialogV2) in its own look; the old Dialog class
-  // is only a fallback and disappears in Foundry 16.
   const bloodmanCreateDialog = globalThis.game?.bloodman?.createDialog;
-  if (typeof bloodmanCreateDialog === 'function') return bloodmanCreateDialog(config, options);
-  const DialogClass = getDialogClass();
-  if (typeof DialogClass !== 'function') return null;
-  return options === undefined ? new DialogClass(config) : new DialogClass(config, options);
+  if (typeof bloodmanCreateDialog !== 'function') {
+    console.warn(`[${HORLOGE_MODULE_ID}] fenetre impossible : systeme Bloodman 0.16.0 ou plus requis.`);
+    return null;
+  }
+  return bloodmanCreateDialog(config, options);
 }
 
 if (globalThis[HORLOGE_BOOTSTRAP_KEY]) {
@@ -1030,7 +1022,7 @@ Hooks.on('deleteCombat', () => {
   HorlogeApp.restartRealtimeClock();
 });
 
-class HorlogeApp extends (BaseHorlogeApplication ?? class {}) {
+class HorlogeApp extends BaseHorlogeApplication {
   static _isOpen = false;
   static _realtimeIntervalId = null;
   static _realtimeLastTickMs = 0;
@@ -1721,13 +1713,6 @@ class HorlogeApp extends (BaseHorlogeApplication ?? class {}) {
     })?.render(true);
   }
 
-  async _render(force = false, options = {}) {
-    if (HORLOGE_USES_APPLICATION_V2) return super._render?.(force, options);
-    if (!HorlogeApp.isHorlogeActive()) return;
-    await super._render(force, options);
-    await this.afterHorlogeRender();
-  }
-
   async _onRender(context, options) {
     if (typeof super._onRender === 'function') await super._onRender(context, options);
     await this.afterHorlogeRender();
@@ -1776,9 +1761,7 @@ class HorlogeApp extends (BaseHorlogeApplication ?? class {}) {
     const savedPosition = game.settings.get(HORLOGE_MODULE_ID, 'position') ?? {};
     const fallbackTop = Number.isFinite(Number(savedPosition.top)) ? Number(savedPosition.top) : 120;
     const fallbackLeft = Number.isFinite(Number(savedPosition.left)) ? Number(savedPosition.left) : 15;
-    const options = HORLOGE_USES_APPLICATION_V2
-      ? { position: { top: fallbackTop, left: fallbackLeft } }
-      : {};
+    const options = { position: { top: fallbackTop, left: fallbackLeft } };
     super(options);
     this._horlogePosition = { top: fallbackTop, left: fallbackLeft, width: 200, height: 'auto' };
     this.currentTime = Helpers.getWorldTimeAsDayTime();
@@ -1862,18 +1845,13 @@ class HorlogeApp extends (BaseHorlogeApplication ?? class {}) {
   }
 
   render(forceOrOptions = {}, maybeOptions = {}) {
-    if (HORLOGE_USES_APPLICATION_V2) {
-      const options = typeof forceOrOptions === 'boolean'
-        ? { ...(maybeOptions || {}), force: forceOrOptions }
-        : { ...(forceOrOptions || {}) };
-      return super.render(options);
-    }
-    return super.render(forceOrOptions, maybeOptions);
+    const options = typeof forceOrOptions === 'boolean'
+      ? { ...(maybeOptions || {}), force: forceOrOptions }
+      : { ...(forceOrOptions || {}) };
+    return super.render(options);
   }
 
   setPosition(options = {}) {
-    if (!HORLOGE_USES_APPLICATION_V2) return super.setPosition(options);
-
     const nextPosition = { ...(this._horlogePosition ?? {}), ...(options || {}) };
     this._horlogePosition = nextPosition;
     const element = this.getHorlogeElement();
@@ -1921,7 +1899,6 @@ class HorlogeApp extends (BaseHorlogeApplication ?? class {}) {
   }
 
   activateListeners(html) {
-    if (!HORLOGE_USES_APPLICATION_V2) super.activateListeners(html);
     const element = this.getHorlogeElement();
     if (!element?.length) return;
 
