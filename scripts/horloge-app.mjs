@@ -245,6 +245,7 @@ Hooks.on('init', () => {
     onChange: () => {
       if (!game.ready) return;
       HorlogeApp.restartRealtimeClock();
+      HorlogeApp.refreshRealtimeToggle();
     },
   });
 
@@ -1105,6 +1106,17 @@ class HorlogeApp extends (BaseHorlogeApplication ?? class {}) {
 
   static isRealtimeEnabled() {
     return Boolean(game.settings.get(HORLOGE_MODULE_ID, SETTING_HORLOGE_REALTIME_ENABLED));
+  }
+
+  static refreshRealtimeToggle(toggle = $('#realtime-toggle')) {
+    if (!toggle?.length) return;
+    const running = HorlogeApp.isRealtimeEnabled();
+    toggle
+      .toggleClass('fa-pause', running)
+      .toggleClass('fa-play', !running)
+      .toggleClass('is-paused', !running)
+      .attr('data-tooltip', running ? "Mettre l'horloge en pause" : "Relancer l'horloge")
+      .toggle(Boolean(game.user?.isGM));
   }
 
   static isRealtimeAuthority() {
@@ -2128,6 +2140,14 @@ class HorlogeApp extends (BaseHorlogeApplication ?? class {}) {
     html.find('#increase-small').on('click', () => this.timeRatchet(minuteStep));
     html.find('#decrease-large').on('click', () => this.timeRatchet(-hourStep));
     html.find('#increase-large').on('click', () => this.timeRatchet(hourStep));
+
+    // Pause button: stops or restarts the real-time clock (GM only).
+    const realtimeToggle = html.find('#realtime-toggle');
+    HorlogeApp.refreshRealtimeToggle(realtimeToggle);
+    realtimeToggle.on('click', async () => {
+      if (!game.user?.isGM) return;
+      await game.settings.set(HORLOGE_MODULE_ID, SETTING_HORLOGE_REALTIME_ENABLED, !HorlogeApp.isRealtimeEnabled());
+    });
 
     // Listen for moon phase changes from Simple Calendar.
     HorlogeApp.registerSimpleCalendarMoonPhaseHook();
