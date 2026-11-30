@@ -42,6 +42,10 @@ function getDialogClass() {
 }
 
 function createDialog(config, options = undefined) {
+  // The Bloodman system builds a current window (DialogV2) in its own look; the old Dialog class
+  // is only a fallback and disappears in Foundry 16.
+  const bloodmanCreateDialog = globalThis.game?.bloodman?.createDialog;
+  if (typeof bloodmanCreateDialog === 'function') return bloodmanCreateDialog(config, options);
   const DialogClass = getDialogClass();
   if (typeof DialogClass !== 'function') return null;
   return options === undefined ? new DialogClass(config) : new DialogClass(config, options);
@@ -1274,7 +1278,7 @@ class HorlogeApp extends (BaseHorlogeApplication ?? class {}) {
         },
         default: 'close',
         render: (html) => {
-          const app = html.closest('.app');
+          const app = html.closest('.app, .application');
           app.addClass('horloge-sun-event-dialog');
         },
         close: () => {
@@ -1665,7 +1669,7 @@ class HorlogeApp extends (BaseHorlogeApplication ?? class {}) {
       },
       default: 'save',
       render: (html) => {
-        html.closest('.app').addClass('horloge-ratio-dialog');
+        html.closest('.app, .application').addClass('horloge-ratio-dialog');
         const minuteInput = html.find('input[name="ratioMinute"]');
         const hourNote = html.find('#horloge-dialog-hour-note');
         const sunNote = html.find('#horloge-dialog-sun-note');
