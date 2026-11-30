@@ -1571,7 +1571,7 @@ class HorlogeApp extends (BaseHorlogeApplication ?? class {}) {
     const sunsetTime = minutesToTimeInput(HorlogeApp.getSunsetMinute(), minutesToTimeInput(HORLOGE_DEFAULT_SUNSET));
     const title = 'Horloge - Ratio temps reel';
     const content = `
-      <form class="flexcol horloge-ratio-card">
+      <div class="flexcol horloge-ratio-card">
         <div class="horloge-ratio-grid">
           <div class="form-group horloge-ratio-inline">
             <label>Quand 1 minute reelle passe, il s'ecoule</label>
@@ -1610,7 +1610,7 @@ class HorlogeApp extends (BaseHorlogeApplication ?? class {}) {
             <label><input type="checkbox" name="sunPopupAll" ${sunPopupForAll ? 'checked' : ''}> GM et joueurs</label>
           </div>
         </div>
-      </form>`;
+      </div>`;
 
     createDialog({
       title,
