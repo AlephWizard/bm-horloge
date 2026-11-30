@@ -664,7 +664,15 @@ Hooks.on('ready', async () => {
       Helpers.handleTimeChange(data.payload);
     }
     if (data.type === 'changeSetting') {
-      if (game.user.isGM) await game.settings.set(data.payload.scope, data.payload.key, data.payload.value);
+      // Only the moon phase may be changed this way: any other request is ignored, so a
+      // client cannot make the GM write an arbitrary Foundry setting.
+      if (!game.user.isGM) return;
+      const { scope, key, value } = data.payload || {};
+      const phaseCount = ST_Config.MoonPhases?.length || 0;
+      const phase = Number(value);
+      if (scope !== HORLOGE_MODULE_ID || key !== 'moon-phase') return;
+      if (!Number.isInteger(phase) || phase < 0 || phase >= phaseCount) return;
+      await game.settings.set(HORLOGE_MODULE_ID, 'moon-phase', phase);
     }
     if (data.type === 'handleRealtime') {
       Helpers.handleRealtimeState();
@@ -679,17 +687,6 @@ Hooks.on('ready', async () => {
     console.warn(`[${HORLOGE_MODULE_ID}] echec binding socket`, { socket: HORLOGE_SOCKET });
   }
   Helpers.setCalendarFallback();
-
-  // Obtain the custom worldTime epoch offset for the current PF2E world.
-  if (game.system.id === 'pf2e') {
-    const localEpoch = game.pf2e?.worldClock?.worldCreatedOn?.c;
-    if (localEpoch) {
-      const deltaInSeconds = localEpoch.hour * 3600 + localEpoch.minute * 60 + localEpoch.second + localEpoch.millisecond * 0.001;
-      ST_Config.EpochOffset = deltaInSeconds;
-    } else {
-      console.warn(`[${HORLOGE_MODULE_ID}] PF2E worldClock indisponible, EpochOffset par defaut conserve.`);
-    }
-  }
 
   await HorlogeApp.ensureValidRatioSetting(SETTING_HORLOGE_RATIO_MINUTE, 'minute');
   await HorlogeApp.ensureValidRatioSetting(SETTING_HORLOGE_RATIO_HOUR, 'heure');
@@ -1419,6 +1416,15 @@ class HorlogeApp extends (BaseHorlogeApplication ?? class {}) {
 
     const gameSeconds = HorlogeApp.computeRealtimeDeltaInGameSeconds(elapsedRealSeconds) + HorlogeApp._realtimeRemainderSeconds;
     const wholeSeconds = Math.trunc(gameSeconds);
+    // Without the seconds on display, the world time is only written when the shown minute
+    // changes: one server write per game minute instead of one per real second.
+    if (wholeSeconds > 0 && !game.settings.get(HORLOGE_MODULE_ID, 'show-seconds')) {
+      const worldTime = Number(game.time?.worldTime) || 0;
+      if (Math.floor((worldTime + wholeSeconds) / 60) === Math.floor(worldTime / 60)) {
+        HorlogeApp._realtimeRemainderSeconds = gameSeconds;
+        return;
+      }
+    }
     HorlogeApp._realtimeRemainderSeconds = gameSeconds - wholeSeconds;
 
     if (wholeSeconds !== 0) {
@@ -1450,6 +1456,14 @@ class HorlogeApp extends (BaseHorlogeApplication ?? class {}) {
   }
 
   static stopRealtimeClock() {
+    // Game seconds still waiting for the next minute are written now, so a restart (pause,
+    // combat turn...) does not lose them.
+    const pendingSeconds = Math.trunc(HorlogeApp._realtimeRemainderSeconds || 0);
+    if (HorlogeApp._realtimeIntervalId && pendingSeconds > 0 && HorlogeApp.isRealtimeAuthority()) {
+      Promise.resolve(game.time.advance(pendingSeconds)).catch(error => {
+        console.warn(`[${HORLOGE_MODULE_ID}] echec ecriture du temps en attente`, error);
+      });
+    }
     if (HorlogeApp._realtimeIntervalId) {
       window.clearInterval(HorlogeApp._realtimeIntervalId);
       HorlogeApp._realtimeIntervalId = null;

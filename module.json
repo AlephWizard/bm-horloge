@@ -1,11 +1,11 @@
 {
   "id": "bm-horloge",
   "title": "bm-horloge",
-  "description": "Module Foundry dedie a l'horloge Bloodman.",
-  "version": "1.0.1",
+  "description": "Module Foundry dedie a l'horloge Bloodman. Adapte du module SmallTime d'Unsoluble (https://github.com/unsoluble/smalltime).",
+  "version": "1.0.2",
   "compatibility": {
     "minimum": "14",
-    "verified": "14.360"
+    "verified": "14.371"
   },
   "authors": [
     {
@@ -33,7 +33,7 @@
         "type": "system",
         "compatibility": {
           "minimum": "0.14.0",
-          "verified": "0.14.0"
+          "verified": "0.15.0"
         }
       }
     ]
